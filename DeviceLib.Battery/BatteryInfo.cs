@@ -20,7 +20,7 @@ public sealed record BatteryInfo
 
     public BatteryStatus Status { get; init; }
 
-    public double? Voltage { get; init; }
+    public int? Voltage { get; init; }
 
     public Guid? ContainerId { get; init; }
 }

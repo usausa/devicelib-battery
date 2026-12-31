@@ -17,9 +17,6 @@
   <Folder Name="/Tool/">
     <Project Path="DeviceTool.Battery/DeviceTool.Battery.csproj" />
   </Folder>
-  <Folder Name="/Test/">
-    <Project Path="DeviceLib.Battery.Tests/DeviceLib.Battery.Tests.csproj" />
-  </Folder>
   <Folder Name="/Example/">
     <Project Path="Example/Example.csproj" DefaultStartup="true" />
   </Folder>

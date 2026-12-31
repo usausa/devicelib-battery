@@ -72,7 +72,7 @@ internal static class BluetoothBatteryReader
         }
     }
 
-    internal static bool? CombineConnected(bool? current, bool? connected) =>
+    private static bool? CombineConnected(bool? current, bool? connected) =>
         (current ?? false) || (connected ?? false) ? true : current ?? connected;
 
     private sealed class Container

@@ -6,7 +6,7 @@ internal sealed record HidppFeatureInfo(ushort Id, byte Index, byte Type, byte V
 
 internal sealed record HidppIdentity(string? Name, DeviceKind Kind, string? UnitId);
 
-internal sealed record HidppBatteryReading(ushort FeatureId, int? Percent, BatteryLevel Level, BatteryStatus Status, double? Voltage, byte[] Payload);
+internal sealed record HidppBatteryReading(ushort FeatureId, int? Percent, BatteryLevel Level, BatteryStatus Status, int? Voltage, byte[] Payload);
 
 internal sealed class HidppDevice
 {
@@ -118,10 +118,10 @@ internal sealed class HidppDevice
         _ => BatteryLevel.Unknown
     };
 
-    internal static BatteryStatus StatusFromUnifiedState(byte state) =>
+    private static BatteryStatus StatusFromUnifiedState(byte state) =>
         state == 0x04 ? BatteryStatus.Error : StatusFromLevelState(state);
 
-    internal static BatteryStatus StatusFromLevelState(byte state) => state switch
+    private static BatteryStatus StatusFromLevelState(byte state) => state switch
     {
         0x00 => BatteryStatus.Discharging,
         0x01 or 0x02 or 0x04 => BatteryStatus.Charging,
@@ -130,7 +130,7 @@ internal sealed class HidppDevice
         _ => BatteryStatus.Unknown
     };
 
-    internal static BatteryStatus StatusFromVoltageFlags(byte flags)
+    private static BatteryStatus StatusFromVoltageFlags(byte flags)
     {
         if ((flags & 0x80) == 0)
         {
@@ -250,7 +250,7 @@ internal sealed class HidppDevice
             null,
             (flags & 0x20) != 0 ? BatteryLevel.Critical : BatteryLevel.Unknown,
             StatusFromVoltageFlags(flags),
-            ((reply.Payload[0] << 8) | reply.Payload[1]) / 1000.0,
+            (reply.Payload[0] << 8) | reply.Payload[1],
             reply.Payload);
     }
 }

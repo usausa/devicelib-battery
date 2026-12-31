@@ -173,7 +173,7 @@ public sealed class LogitechCommand : ICommandHandler
         else
         {
             var percent = battery.Percent is { } value ? $"{value}%" : "-";
-            var voltage = battery.Voltage is { } volts ? $"{volts * 1000:F0}mV" : "-";
+            var voltage = battery.Voltage is { } millivolts ? $"{millivolts}mV" : "-";
             await output.WriteLineAsync($"    battery: 0x{battery.FeatureId:X4} percent={percent} level={battery.Level} status={battery.Status} voltage={voltage}").ConfigureAwait(false);
             await output.WriteLineAsync($"    payload: {Convert.ToHexString(battery.Payload)}").ConfigureAwait(false);
         }
@@ -209,7 +209,7 @@ internal static class BatteryTable
         {
             var name = battery.Name.Length > 28 ? battery.Name[..28] : battery.Name;
             var percent = battery.Percent is { } value ? $"{value}%" : "-";
-            var voltage = battery.Voltage is { } volts ? $"{volts * 1000:F0}mV" : "-";
+            var voltage = battery.Voltage is { } millivolts ? $"{millivolts}mV" : "-";
             var online = battery.Connected switch
             {
                 true => "yes",
