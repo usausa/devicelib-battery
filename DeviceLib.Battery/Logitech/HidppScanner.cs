@@ -8,11 +8,11 @@ internal static class HidppScanner
 
     private static readonly byte[] ReceiverIndices = [1, 2, 3, 4, 5, 6];
 
-    public static async ValueTask<IReadOnlyList<HidppTarget>> ResolveAsync(HidppInterface hidpp, HidppChannel channel)
+    public static async ValueTask<IReadOnlyList<HidppTarget>> ResolveAsync(HidppInterface hidpp, HidppChannel channel, CancellationToken cancellationToken)
     {
         if (!hidpp.IsReceiver)
         {
-            var ping = await channel.PingAsync(HidppChannel.ReceiverIndex, Timeout).ConfigureAwait(false);
+            var ping = await channel.PingAsync(HidppChannel.ReceiverIndex, Timeout, cancellationToken).ConfigureAwait(false);
             if (ping.IsSuccess)
             {
                 return [new HidppTarget(HidppChannel.ReceiverIndex, hidpp.IsBluetooth ? DeviceConnection.Bluetooth : DeviceConnection.Usb)];
@@ -29,7 +29,7 @@ internal static class HidppScanner
         {
             if (hidpp.ProductId == BoltReceiver.ProductId)
             {
-                var pairing = await BoltReceiver.ReadPairingAsync(channel, index, Timeout).ConfigureAwait(false);
+                var pairing = await BoltReceiver.ReadPairingAsync(channel, index, Timeout, cancellationToken).ConfigureAwait(false);
                 if (pairing.State is BoltSlotState.Unpaired or BoltSlotState.Offline)
                 {
                     continue;

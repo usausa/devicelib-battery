@@ -84,7 +84,7 @@ internal sealed class HidDevice : IDisposable
         }
     }
 
-    public async ValueTask<bool> WriteAsync(ReadOnlyMemory<byte> data, TimeSpan timeout)
+    public async ValueTask<bool> WriteAsync(ReadOnlyMemory<byte> data, TimeSpan timeout, CancellationToken cancellationToken)
     {
         if ((Collection.OutputReportLength == 0) || data.IsEmpty)
         {
@@ -93,7 +93,8 @@ internal sealed class HidDevice : IDisposable
 
         var report = new byte[Collection.OutputReportLength];
         data.Span[..Math.Min(data.Length, report.Length)].CopyTo(report);
-        using var cts = new CancellationTokenSource(timeout);
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        cts.CancelAfter(timeout);
         try
         {
             await stream.WriteAsync(report, cts.Token).ConfigureAwait(false);
@@ -101,6 +102,7 @@ internal sealed class HidDevice : IDisposable
         }
         catch (OperationCanceledException)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             return false;
         }
         catch (IOException)

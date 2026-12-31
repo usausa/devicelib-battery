@@ -24,10 +24,10 @@ public sealed class LogitechProvider : IBatteryProvider
                 continue;
             }
 
-            foreach (var target in await HidppScanner.ResolveAsync(hidpp, channel).ConfigureAwait(false))
+            foreach (var target in await HidppScanner.ResolveAsync(hidpp, channel, cancellationToken).ConfigureAwait(false))
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var battery = await ReadDeviceAsync(hidpp, channel, target).ConfigureAwait(false);
+                var battery = await ReadDeviceAsync(hidpp, channel, target, cancellationToken).ConfigureAwait(false);
                 if (battery is not null)
                 {
                     batteries.Add(battery);
@@ -38,22 +38,22 @@ public sealed class LogitechProvider : IBatteryProvider
         return batteries;
     }
 
-    private static async ValueTask<BatteryInfo?> ReadDeviceAsync(HidppInterface hidpp, HidppChannel channel, HidppTarget target)
+    private static async ValueTask<BatteryInfo?> ReadDeviceAsync(HidppInterface hidpp, HidppChannel channel, HidppTarget target, CancellationToken cancellationToken)
     {
         var device = new HidppDevice(channel, target.Index);
-        var ping = await device.PingAsync().ConfigureAwait(false);
+        var ping = await device.PingAsync(cancellationToken).ConfigureAwait(false);
         if (!ping.IsSuccess || (ping.Payload.Length == 0) || (ping.Payload[0] < 2))
         {
             return null;
         }
 
-        var battery = await device.ReadBatteryAsync().ConfigureAwait(false);
+        var battery = await device.ReadBatteryAsync(cancellationToken).ConfigureAwait(false);
         if (battery is null)
         {
             return null;
         }
 
-        var identity = await device.ReadIdentityAsync().ConfigureAwait(false);
+        var identity = await device.ReadIdentityAsync(cancellationToken).ConfigureAwait(false);
         var name = identity.Name ?? (hidpp.Product.Length > 0 ? hidpp.Product : "Logitech device");
         return new BatteryInfo
         {

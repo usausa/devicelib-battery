@@ -22,10 +22,10 @@ internal static class BoltReceiver
 
     private const byte OfflineFlag = 0x40;
 
-    public static async ValueTask<BoltPairing> ReadPairingAsync(HidppChannel channel, byte index, TimeSpan timeout)
+    public static async ValueTask<BoltPairing> ReadPairingAsync(HidppChannel channel, byte index, TimeSpan timeout, CancellationToken cancellationToken)
     {
         var subRegister = (byte)(PairingInformation + (index & 0x0F));
-        var reply = await channel.ReadLongRegisterAsync(HidppChannel.ReceiverIndex, InformationRegister, subRegister, timeout).ConfigureAwait(false);
+        var reply = await channel.ReadLongRegisterAsync(HidppChannel.ReceiverIndex, InformationRegister, subRegister, timeout, cancellationToken).ConfigureAwait(false);
         if (reply.Status == HidppReplyStatus.Error)
         {
             return new BoltPairing(index, reply.ErrorCode == UnknownDevice ? BoltSlotState.Unpaired : BoltSlotState.Unknown, 0, null, reply.ErrorCode);

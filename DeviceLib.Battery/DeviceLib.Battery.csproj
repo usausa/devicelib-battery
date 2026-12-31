@@ -11,9 +11,15 @@
     <Title>DeviceLib.Battery</Title>
     <Description>Library for reading the battery level of wireless devices.</Description>
     <PackageTags>device battery logitech hidpp bluetooth</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
 
   <ItemGroup>
+    <None Include="..\README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="DeviceLib.Battery.Tests" />
     <InternalsVisibleTo Include="DeviceTool.Battery" />
   </ItemGroup>
 

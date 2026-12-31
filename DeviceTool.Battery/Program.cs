@@ -14,4 +14,7 @@ builder.ConfigureCommands(commands =>
 });
 
 var host = builder.Build();
-return await host.RunAsync().ConfigureAwait(false);
+await using (host.ConfigureAwait(false))
+{
+    return await host.RunAsync().ConfigureAwait(false);
+}

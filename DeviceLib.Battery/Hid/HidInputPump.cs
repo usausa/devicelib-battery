@@ -29,20 +29,22 @@ internal sealed class HidInputPump : IDisposable
         }
     }
 
-    public async ValueTask<byte[]?> ReadAsync(TimeSpan timeout)
+    public async ValueTask<byte[]?> ReadAsync(TimeSpan timeout, CancellationToken cancellationToken)
     {
         if (timeout <= TimeSpan.Zero)
         {
             return null;
         }
 
-        using var cts = new CancellationTokenSource(timeout);
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        cts.CancelAfter(timeout);
         try
         {
             return await channel.Reader.ReadAsync(cts.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             return null;
         }
     }

@@ -63,16 +63,16 @@ internal sealed class HidppChannel : IDisposable
         longDevice?.Dispose();
     }
 
-    public ValueTask<HidppReply> PingAsync(byte deviceIndex, TimeSpan timeout) =>
-        SendAsync(deviceIndex, 0x00, 0x10 | SoftwareId, ReadOnlyMemory<byte>.Empty, null, false, timeout);
+    public ValueTask<HidppReply> PingAsync(byte deviceIndex, TimeSpan timeout, CancellationToken cancellationToken) =>
+        SendAsync(deviceIndex, 0x00, 0x10 | SoftwareId, ReadOnlyMemory<byte>.Empty, null, false, timeout, cancellationToken);
 
-    public ValueTask<HidppReply> CallAsync(byte deviceIndex, byte featureIndex, byte function, ReadOnlyMemory<byte> parameters, TimeSpan timeout) =>
-        SendAsync(deviceIndex, featureIndex, (byte)((function << 4) | SoftwareId), parameters, null, false, timeout);
+    public ValueTask<HidppReply> CallAsync(byte deviceIndex, byte featureIndex, byte function, ReadOnlyMemory<byte> parameters, TimeSpan timeout, CancellationToken cancellationToken) =>
+        SendAsync(deviceIndex, featureIndex, (byte)((function << 4) | SoftwareId), parameters, null, false, timeout, cancellationToken);
 
-    public ValueTask<HidppReply> ReadLongRegisterAsync(byte deviceIndex, byte register, byte subRegister, TimeSpan timeout) =>
-        SendAsync(deviceIndex, GetLongRegister, register, new byte[] { subRegister, 0x00, 0x00 }, subRegister, true, timeout);
+    public ValueTask<HidppReply> ReadLongRegisterAsync(byte deviceIndex, byte register, byte subRegister, TimeSpan timeout, CancellationToken cancellationToken) =>
+        SendAsync(deviceIndex, GetLongRegister, register, new byte[] { subRegister, 0x00, 0x00 }, subRegister, true, timeout, cancellationToken);
 
-    private async ValueTask<HidppReply> SendAsync(byte deviceIndex, byte subId, byte address, ReadOnlyMemory<byte> parameters, byte? echo, bool shortOnly, TimeSpan timeout)
+    private async ValueTask<HidppReply> SendAsync(byte deviceIndex, byte subId, byte address, ReadOnlyMemory<byte> parameters, byte? echo, bool shortOnly, TimeSpan timeout, CancellationToken cancellationToken)
     {
         var useLong = !shortOnly && (longDevice is not null);
         var device = useLong ? longDevice : shortDevice;
@@ -91,7 +91,7 @@ internal sealed class HidppChannel : IDisposable
         pump.Clear();
         var started = Stopwatch.GetTimestamp();
         trace?.Invoke($"tx {Convert.ToHexString(message)}");
-        if (!await device.WriteAsync(message, timeout).ConfigureAwait(false))
+        if (!await device.WriteAsync(message, timeout, cancellationToken).ConfigureAwait(false))
         {
             trace?.Invoke("   write failed");
             return HidppReply.NoReply;
@@ -99,7 +99,7 @@ internal sealed class HidppChannel : IDisposable
 
         while (true)
         {
-            var report = await pump.ReadAsync(timeout - Stopwatch.GetElapsedTime(started)).ConfigureAwait(false);
+            var report = await pump.ReadAsync(timeout - Stopwatch.GetElapsedTime(started), cancellationToken).ConfigureAwait(false);
             if (report is null)
             {
                 trace?.Invoke($"   no reply within {timeout.TotalMilliseconds:F0} ms");

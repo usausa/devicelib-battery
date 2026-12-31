@@ -21,7 +21,8 @@ using DeviceLib.Battery;
 var reader = new BatteryReader();
 foreach (var battery in await reader.ReadAsync())
 {
-    Console.WriteLine($"{battery.Name} : {battery.Percent}% {battery.Status}");
+    var percent = battery.Percent is { } value ? $"{value}%" : "-";
+    Console.WriteLine($"{battery.Name} : {percent} {battery.Status}");
 }
 ```
 

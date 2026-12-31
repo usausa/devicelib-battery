@@ -6,7 +6,7 @@ internal sealed record HidppFeatureInfo(ushort Id, byte Index, byte Type, byte V
 
 internal sealed record HidppIdentity(string? Name, DeviceKind Kind, string? UnitId);
 
-internal sealed record HidppBatteryReading(ushort FeatureId, int? Percent, BatteryLevel Level, BatteryStatus Status, int? Voltage, byte[] Payload);
+internal sealed record HidppBatteryReading(ushort FeatureId, int? Percent, BatteryLevel Level, BatteryStatus Status, double? Voltage, byte[] Payload);
 
 internal sealed class HidppDevice
 {
@@ -24,25 +24,25 @@ internal sealed class HidppDevice
 
     public byte Index { get; }
 
-    public ValueTask<HidppReply> PingAsync() => channel.PingAsync(Index, RequestTimeout);
+    public ValueTask<HidppReply> PingAsync(CancellationToken cancellationToken) => channel.PingAsync(Index, RequestTimeout, cancellationToken);
 
-    public async ValueTask<HidppFeatureInfo?> FindFeatureAsync(ushort featureId)
+    public async ValueTask<HidppFeatureInfo?> FindFeatureAsync(ushort featureId, CancellationToken cancellationToken)
     {
-        var reply = await CallAsync(0x00, 0, [(byte)(featureId >> 8), (byte)featureId, 0x00]).ConfigureAwait(false);
+        var reply = await CallAsync(0x00, 0, [(byte)(featureId >> 8), (byte)featureId, 0x00], cancellationToken).ConfigureAwait(false);
         return reply.IsSuccess && (reply.Payload.Length >= 3) && (reply.Payload[0] != 0)
             ? new HidppFeatureInfo(featureId, reply.Payload[0], reply.Payload[1], reply.Payload[2])
             : null;
     }
 
-    public async ValueTask<IReadOnlyList<HidppFeatureInfo>> ReadFeatureTableAsync()
+    public async ValueTask<IReadOnlyList<HidppFeatureInfo>> ReadFeatureTableAsync(CancellationToken cancellationToken)
     {
-        var featureSet = await FindFeatureAsync(HidppFeature.FeatureSet).ConfigureAwait(false);
+        var featureSet = await FindFeatureAsync(HidppFeature.FeatureSet, cancellationToken).ConfigureAwait(false);
         if (featureSet is null)
         {
             return [];
         }
 
-        var count = await CallAsync(featureSet.Index, 0).ConfigureAwait(false);
+        var count = await CallAsync(featureSet.Index, 0, cancellationToken).ConfigureAwait(false);
         if (!count.IsSuccess || (count.Payload.Length == 0))
         {
             return [];
@@ -51,7 +51,7 @@ internal sealed class HidppDevice
         var features = new List<HidppFeatureInfo>();
         for (var index = 0; index <= count.Payload[0]; index++)
         {
-            var entry = await CallAsync(featureSet.Index, 1, [(byte)index, 0x00, 0x00]).ConfigureAwait(false);
+            var entry = await CallAsync(featureSet.Index, 1, [(byte)index, 0x00, 0x00], cancellationToken).ConfigureAwait(false);
             if (entry.IsSuccess && (entry.Payload.Length >= 4))
             {
                 features.Add(new HidppFeatureInfo((ushort)((entry.Payload[0] << 8) | entry.Payload[1]), (byte)index, entry.Payload[2], entry.Payload[3]));
@@ -61,41 +61,41 @@ internal sealed class HidppDevice
         return features;
     }
 
-    public async ValueTask<HidppIdentity> ReadIdentityAsync()
+    public async ValueTask<HidppIdentity> ReadIdentityAsync(CancellationToken cancellationToken)
     {
         string? name = null;
         var kind = DeviceKind.Unknown;
-        var nameFeature = await FindFeatureAsync(HidppFeature.DeviceTypeAndName).ConfigureAwait(false);
+        var nameFeature = await FindFeatureAsync(HidppFeature.DeviceTypeAndName, cancellationToken).ConfigureAwait(false);
         if (nameFeature is not null)
         {
-            name = await ReadNameAsync(nameFeature.Index).ConfigureAwait(false);
-            kind = KindFromType(await ReadTypeAsync(nameFeature.Index).ConfigureAwait(false));
+            name = await ReadNameAsync(nameFeature.Index, cancellationToken).ConfigureAwait(false);
+            kind = KindFromType(await ReadTypeAsync(nameFeature.Index, cancellationToken).ConfigureAwait(false));
         }
 
-        var infoFeature = await FindFeatureAsync(HidppFeature.DeviceInformation).ConfigureAwait(false);
-        var unitId = infoFeature is null ? null : await ReadUnitIdAsync(infoFeature.Index).ConfigureAwait(false);
+        var infoFeature = await FindFeatureAsync(HidppFeature.DeviceInformation, cancellationToken).ConfigureAwait(false);
+        var unitId = infoFeature is null ? null : await ReadUnitIdAsync(infoFeature.Index, cancellationToken).ConfigureAwait(false);
         return new HidppIdentity(String.IsNullOrEmpty(name) ? null : name, kind, unitId);
     }
 
-    public async ValueTask<HidppBatteryReading?> ReadBatteryAsync()
+    public async ValueTask<HidppBatteryReading?> ReadBatteryAsync(CancellationToken cancellationToken)
     {
         foreach (var featureId in BatteryFeatures)
         {
-            var feature = await FindFeatureAsync(featureId).ConfigureAwait(false);
+            var feature = await FindFeatureAsync(featureId, cancellationToken).ConfigureAwait(false);
             if (feature is not null)
             {
-                return await ReadBatteryAsync(feature).ConfigureAwait(false);
+                return await ReadBatteryAsync(feature, cancellationToken).ConfigureAwait(false);
             }
         }
 
         return null;
     }
 
-    public ValueTask<HidppBatteryReading?> ReadBatteryAsync(HidppFeatureInfo feature) => feature.Id switch
+    public ValueTask<HidppBatteryReading?> ReadBatteryAsync(HidppFeatureInfo feature, CancellationToken cancellationToken) => feature.Id switch
     {
-        HidppFeature.UnifiedBattery => ReadUnifiedAsync(feature.Index),
-        HidppFeature.BatteryLevelStatus => ReadLevelStatusAsync(feature.Index),
-        HidppFeature.BatteryVoltage => ReadVoltageAsync(feature.Index),
+        HidppFeature.UnifiedBattery => ReadUnifiedAsync(feature.Index, cancellationToken),
+        HidppFeature.BatteryLevelStatus => ReadLevelStatusAsync(feature.Index, cancellationToken),
+        HidppFeature.BatteryVoltage => ReadVoltageAsync(feature.Index, cancellationToken),
         _ => ValueTask.FromResult<HidppBatteryReading?>(null)
     };
 
@@ -118,7 +118,10 @@ internal sealed class HidppDevice
         _ => BatteryLevel.Unknown
     };
 
-    private static BatteryStatus StatusFromChargingState(byte state) => state switch
+    internal static BatteryStatus StatusFromUnifiedState(byte state) =>
+        state == 0x04 ? BatteryStatus.Error : StatusFromLevelState(state);
+
+    internal static BatteryStatus StatusFromLevelState(byte state) => state switch
     {
         0x00 => BatteryStatus.Discharging,
         0x01 or 0x02 or 0x04 => BatteryStatus.Charging,
@@ -127,7 +130,7 @@ internal sealed class HidppDevice
         _ => BatteryStatus.Unknown
     };
 
-    private static BatteryStatus StatusFromVoltageFlags(byte flags)
+    internal static BatteryStatus StatusFromVoltageFlags(byte flags)
     {
         if ((flags & 0x80) == 0)
         {
@@ -138,20 +141,21 @@ internal sealed class HidppDevice
         {
             0x00 => BatteryStatus.Charging,
             0x01 => BatteryStatus.Full,
-            0x02 => BatteryStatus.Error,
+            0x02 => BatteryStatus.NotCharging,
+            0x07 => BatteryStatus.Error,
             _ => BatteryStatus.Unknown
         };
     }
 
-    private ValueTask<HidppReply> CallAsync(byte featureIndex, byte function) =>
-        channel.CallAsync(Index, featureIndex, function, ReadOnlyMemory<byte>.Empty, RequestTimeout);
+    private ValueTask<HidppReply> CallAsync(byte featureIndex, byte function, CancellationToken cancellationToken) =>
+        channel.CallAsync(Index, featureIndex, function, ReadOnlyMemory<byte>.Empty, RequestTimeout, cancellationToken);
 
-    private ValueTask<HidppReply> CallAsync(byte featureIndex, byte function, byte[] parameters) =>
-        channel.CallAsync(Index, featureIndex, function, parameters, RequestTimeout);
+    private ValueTask<HidppReply> CallAsync(byte featureIndex, byte function, byte[] parameters, CancellationToken cancellationToken) =>
+        channel.CallAsync(Index, featureIndex, function, parameters, RequestTimeout, cancellationToken);
 
-    private async ValueTask<string?> ReadNameAsync(byte featureIndex)
+    private async ValueTask<string?> ReadNameAsync(byte featureIndex, CancellationToken cancellationToken)
     {
-        var count = await CallAsync(featureIndex, 0).ConfigureAwait(false);
+        var count = await CallAsync(featureIndex, 0, cancellationToken).ConfigureAwait(false);
         if (!count.IsSuccess || (count.Payload.Length == 0))
         {
             return null;
@@ -161,7 +165,7 @@ internal sealed class HidppDevice
         var offset = 0;
         while (offset < name.Length)
         {
-            var chunk = await CallAsync(featureIndex, 1, [(byte)offset, 0x00, 0x00]).ConfigureAwait(false);
+            var chunk = await CallAsync(featureIndex, 1, [(byte)offset, 0x00, 0x00], cancellationToken).ConfigureAwait(false);
             if (!chunk.IsSuccess || (chunk.Payload.Length == 0))
             {
                 return null;
@@ -175,15 +179,15 @@ internal sealed class HidppDevice
         return Encoding.UTF8.GetString(name).TrimEnd('\0').Trim();
     }
 
-    private async ValueTask<byte?> ReadTypeAsync(byte featureIndex)
+    private async ValueTask<byte?> ReadTypeAsync(byte featureIndex, CancellationToken cancellationToken)
     {
-        var reply = await CallAsync(featureIndex, 2).ConfigureAwait(false);
+        var reply = await CallAsync(featureIndex, 2, cancellationToken).ConfigureAwait(false);
         return reply.IsSuccess && (reply.Payload.Length > 0) ? reply.Payload[0] : null;
     }
 
-    private async ValueTask<string?> ReadUnitIdAsync(byte featureIndex)
+    private async ValueTask<string?> ReadUnitIdAsync(byte featureIndex, CancellationToken cancellationToken)
     {
-        var reply = await CallAsync(featureIndex, 0).ConfigureAwait(false);
+        var reply = await CallAsync(featureIndex, 0, cancellationToken).ConfigureAwait(false);
         if (!reply.IsSuccess || (reply.Payload.Length < 5))
         {
             return null;
@@ -193,10 +197,10 @@ internal sealed class HidppDevice
         return unitId.ContainsAnyExcept((byte)0) ? Convert.ToHexString(unitId) : null;
     }
 
-    private async ValueTask<HidppBatteryReading?> ReadUnifiedAsync(byte featureIndex)
+    private async ValueTask<HidppBatteryReading?> ReadUnifiedAsync(byte featureIndex, CancellationToken cancellationToken)
     {
-        var capabilities = await CallAsync(featureIndex, 0).ConfigureAwait(false);
-        var status = await CallAsync(featureIndex, 1).ConfigureAwait(false);
+        var capabilities = await CallAsync(featureIndex, 0, cancellationToken).ConfigureAwait(false);
+        var status = await CallAsync(featureIndex, 1, cancellationToken).ConfigureAwait(false);
         if (!status.IsSuccess || (status.Payload.Length < 3))
         {
             return null;
@@ -209,14 +213,14 @@ internal sealed class HidppDevice
             HidppFeature.UnifiedBattery,
             hasPercent ? Math.Min((int)status.Payload[0], 100) : null,
             LevelFromFlags(status.Payload[1]),
-            StatusFromChargingState(status.Payload[2]),
+            StatusFromUnifiedState(status.Payload[2]),
             null,
             status.Payload);
     }
 
-    private async ValueTask<HidppBatteryReading?> ReadLevelStatusAsync(byte featureIndex)
+    private async ValueTask<HidppBatteryReading?> ReadLevelStatusAsync(byte featureIndex, CancellationToken cancellationToken)
     {
-        var reply = await CallAsync(featureIndex, 0).ConfigureAwait(false);
+        var reply = await CallAsync(featureIndex, 0, cancellationToken).ConfigureAwait(false);
         if (!reply.IsSuccess || (reply.Payload.Length < 3))
         {
             return null;
@@ -227,14 +231,14 @@ internal sealed class HidppDevice
             HidppFeature.BatteryLevelStatus,
             percent is > 0 and <= 100 ? percent : null,
             BatteryLevel.Unknown,
-            StatusFromChargingState(reply.Payload[2]),
+            StatusFromLevelState(reply.Payload[2]),
             null,
             reply.Payload);
     }
 
-    private async ValueTask<HidppBatteryReading?> ReadVoltageAsync(byte featureIndex)
+    private async ValueTask<HidppBatteryReading?> ReadVoltageAsync(byte featureIndex, CancellationToken cancellationToken)
     {
-        var reply = await CallAsync(featureIndex, 0).ConfigureAwait(false);
+        var reply = await CallAsync(featureIndex, 0, cancellationToken).ConfigureAwait(false);
         if (!reply.IsSuccess || (reply.Payload.Length < 3))
         {
             return null;
@@ -246,7 +250,7 @@ internal sealed class HidppDevice
             null,
             (flags & 0x20) != 0 ? BatteryLevel.Critical : BatteryLevel.Unknown,
             StatusFromVoltageFlags(flags),
-            (reply.Payload[0] << 8) | reply.Payload[1],
+            ((reply.Payload[0] << 8) | reply.Payload[1]) / 1000.0,
             reply.Payload);
     }
 }

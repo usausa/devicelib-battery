@@ -56,21 +56,21 @@ internal static partial class NativeMethods
     public static partial uint CmGetDeviceInterfaceProperty(string deviceInterface, in DevPropKey propertyKey, out uint propertyType, Span<byte> propertyBuffer, ref uint propertyBufferSize, uint flags);
 
     [LibraryImport("hid.dll", EntryPoint = "HidD_GetAttributes")]
-    [return: MarshalAs(UnmanagedType.Bool)]
+    [return: MarshalAs(UnmanagedType.U1)]
     public static partial bool HidDGetAttributes(SafeFileHandle hidDeviceObject, ref HiddAttributes attributes);
 
     [LibraryImport("hid.dll", EntryPoint = "HidD_GetPreparsedData")]
-    [return: MarshalAs(UnmanagedType.Bool)]
+    [return: MarshalAs(UnmanagedType.U1)]
     public static partial bool HidDGetPreparsedData(SafeFileHandle hidDeviceObject, out SafePreparsedDataHandle preparsedData);
 
     [LibraryImport("hid.dll", EntryPoint = "HidD_FreePreparsedData")]
-    [return: MarshalAs(UnmanagedType.Bool)]
+    [return: MarshalAs(UnmanagedType.U1)]
     public static partial bool HidDFreePreparsedData(nint preparsedData);
 
     [LibraryImport("hid.dll", EntryPoint = "HidP_GetCaps")]
     public static partial int HidPGetCaps(SafePreparsedDataHandle preparsedData, out HidpCaps capabilities);
 
     [LibraryImport("hid.dll", EntryPoint = "HidD_GetProductString")]
-    [return: MarshalAs(UnmanagedType.Bool)]
+    [return: MarshalAs(UnmanagedType.U1)]
     public static partial bool HidDGetProductString(SafeFileHandle hidDeviceObject, Span<byte> buffer, uint bufferLength);
 }

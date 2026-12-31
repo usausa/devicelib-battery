@@ -2,7 +2,7 @@ namespace DeviceLib.Battery.Bluetooth;
 
 using DeviceLib.Battery.Pnp;
 
-internal sealed record BluetoothBattery(Guid ContainerId, string Name, byte Percent, bool Connected, uint? ClassOfDevice);
+internal sealed record BluetoothBattery(Guid ContainerId, string Name, byte Percent, bool? Connected, uint? ClassOfDevice);
 
 internal static class BluetoothBatteryReader
 {
@@ -56,7 +56,7 @@ internal static class BluetoothBatteryReader
         if (MainNodePrefixes.Any(prefix => instanceId.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)))
         {
             container.Name ??= name;
-            container.MainConnected = (container.MainConnected ?? false) || (connected ?? false);
+            container.MainConnected = CombineConnected(container.MainConnected, connected);
             container.ClassOfDevice ??= PnpDevices.ReadUInt32(devInst, PnpDevices.BluetoothClassOfDevice);
         }
 
@@ -68,9 +68,12 @@ internal static class BluetoothBatteryReader
                 container.ServiceName ??= name;
             }
 
-            container.ServiceConnected |= connected ?? true;
+            container.ServiceConnected = CombineConnected(container.ServiceConnected, connected);
         }
     }
+
+    internal static bool? CombineConnected(bool? current, bool? connected) =>
+        (current ?? false) || (connected ?? false) ? true : current ?? connected;
 
     private sealed class Container
     {
@@ -80,7 +83,7 @@ internal static class BluetoothBatteryReader
 
         public bool? MainConnected { get; set; }
 
-        public bool ServiceConnected { get; set; }
+        public bool? ServiceConnected { get; set; }
 
         public uint? ClassOfDevice { get; set; }
 

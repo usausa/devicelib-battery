@@ -6,5 +6,6 @@ public enum BatteryStatus
     Discharging,
     Charging,
     Full,
-    Error
+    Error,
+    NotCharging
 }

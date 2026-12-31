@@ -18,7 +18,7 @@ public sealed class BluetoothProvider : IBatteryProvider
         var batteries = new List<BatteryInfo>();
         foreach (var battery in BluetoothBatteryReader.Read())
         {
-            if (!battery.Connected && !IncludeDisconnected)
+            if ((battery.Connected is false) && !IncludeDisconnected)
             {
                 continue;
             }
