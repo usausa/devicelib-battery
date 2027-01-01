@@ -10,7 +10,7 @@ internal sealed record HidppBatteryReading(ushort FeatureId, int? Percent, Batte
 
 internal sealed class HidppDevice
 {
-    private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(5);
 
     private static readonly ushort[] BatteryFeatures = [HidppFeature.UnifiedBattery, HidppFeature.BatteryLevelStatus, HidppFeature.BatteryVoltage];
 
